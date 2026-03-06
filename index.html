@@ -1,0 +1,255 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  ChevronUp, ChevronDown, ChevronLeft, ChevronRight, 
+  RotateCcw, Trophy, Star, Zap, Rocket, Flower, 
+  Medal, Crown, Sparkles, Cloud, Ghost
+} from 'lucide-react';
+
+// Seviye Tasarımları (Toplam 20 Bölüm)
+const LEVELS = [
+  // 1-5: BAHÇE TEMASI (Hedef: Çiçek)
+  { id: 1, theme: 'garden', target: 'flower', start: [0, 0], end: [2, 0], obstacles: [], bg: 'from-green-400 to-emerald-500' },
+  { id: 2, theme: 'garden', target: 'flower', start: [0, 0], end: [4, 0], obstacles: [], bg: 'from-green-400 to-emerald-500' },
+  { id: 3, theme: 'garden', target: 'flower', start: [0, 0], end: [0, 4], obstacles: [], bg: 'from-green-400 to-emerald-500' },
+  { id: 4, theme: 'garden', target: 'flower', start: [0, 0], end: [2, 2], obstacles: [], bg: 'from-green-400 to-emerald-500' },
+  { id: 5, theme: 'garden', target: 'flower', start: [0, 0], end: [4, 4], obstacles: [[2, 2]], bg: 'from-green-400 to-emerald-500' },
+
+  // 6-10: LABORATUVAR TEMASI (Hedef: Pil)
+  { id: 6, theme: 'lab', target: 'battery', start: [0, 0], end: [3, 0], obstacles: [[1, 0]], bg: 'from-blue-600 to-indigo-800' },
+  { id: 7, theme: 'lab', target: 'battery', start: [0, 4], end: [4, 0], obstacles: [[2, 2]], bg: 'from-blue-600 to-indigo-800' },
+  { id: 8, theme: 'lab', target: 'battery', start: [4, 4], end: [0, 0], obstacles: [[2, 1], [2, 3]], bg: 'from-blue-600 to-indigo-800' },
+  { id: 9, theme: 'lab', target: 'battery', start: [0, 2], end: [4, 2], obstacles: [[2, 2]], bg: 'from-blue-600 to-indigo-800' },
+  // AŞAMA 10 DÜZELTİLDİ: Geçilebilir hale getirildi
+  { id: 10, theme: 'lab', target: 'battery', start: [0, 0], end: [4, 4], obstacles: [[1, 0], [1, 1], [1, 2], [3, 2], [3, 3], [3, 4]], bg: 'from-blue-700 to-purple-900' },
+
+  // 11-15: UZAY TEMASI (Hedef: Roket/Yıldız)
+  { id: 11, theme: 'space', target: 'rocket', start: [0, 0], end: [4, 0], obstacles: [[2, 0]], bg: 'from-gray-900 to-purple-950' },
+  { id: 12, theme: 'space', target: 'rocket', start: [0, 4], end: [4, 4], obstacles: [[1, 4], [3, 4]], bg: 'from-gray-900 to-purple-950' },
+  { id: 13, theme: 'space', target: 'rocket', start: [2, 0], end: [2, 4], obstacles: [[1, 2], [3, 2]], bg: 'from-gray-900 to-purple-950' },
+  { id: 14, theme: 'space', target: 'rocket', start: [0, 0], end: [4, 4], obstacles: [[1, 1], [2, 2], [3, 3]], bg: 'from-gray-900 to-purple-950' },
+  { id: 15, theme: 'space', target: 'rocket', start: [4, 0], end: [0, 4], obstacles: [[1, 1], [3, 3], [2, 2]], bg: 'from-gray-900 to-purple-950' },
+
+  // 16-20: KODLAMA SARAYI (Hedef: Taç/Madalya)
+  { id: 16, theme: 'palace', target: 'medal', start: [0, 0], end: [4, 0], obstacles: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1]], bg: 'from-amber-400 to-orange-600' },
+  { id: 17, theme: 'palace', target: 'medal', start: [0, 2], end: [4, 2], obstacles: [[1, 1], [1, 3], [3, 1], [3, 3]], bg: 'from-amber-400 to-orange-600' },
+  { id: 18, theme: 'palace', target: 'medal', start: [0, 0], end: [4, 4], obstacles: [[1, 0], [0, 1], [3, 4], [4, 3], [2, 2]], bg: 'from-amber-400 to-orange-600' },
+  { id: 19, theme: 'palace', target: 'medal', start: [2, 2], end: [0, 0], obstacles: [[1, 1], [2, 1], [3, 1], [1, 2], [1, 3]], bg: 'from-amber-400 to-orange-600' },
+  { id: 20, theme: 'palace', target: 'crown', start: [0, 0], end: [4, 4], obstacles: [[0, 2], [1, 2], [2, 2], [3, 2], [2, 0], [2, 1], [2, 3], [2, 4]], bg: 'from-yellow-400 via-orange-500 to-red-600' },
+];
+
+const App = () => {
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [robotPos, setRobotPos] = useState(LEVELS[0].start);
+  const [gameState, setGameState] = useState('playing'); // playing, won, lost, finished
+  const [message, setMessage] = useState('');
+
+  const level = LEVELS[currentIdx];
+
+  const move = (dir) => {
+    if (gameState !== 'playing') return;
+    let [x, y] = robotPos;
+    let n = [x, y];
+    if (dir === 'up' && y > 0) n = [x, y - 1];
+    if (dir === 'down' && y < 4) n = [x, y + 1];
+    if (dir === 'left' && x > 0) n = [x - 1, y];
+    if (dir === 'right' && x < 4) n = [x + 1, y];
+
+    const obs = level.obstacles.find(o => o[0] === n[0] && o[1] === n[1]);
+    if (obs) {
+      setMessage('Eyvah! Engele çarptın!');
+      setGameState('lost');
+      setTimeout(() => { reset(); }, 1200);
+      return;
+    }
+
+    setRobotPos(n);
+    if (n[0] === level.end[0] && n[1] === level.end[1]) {
+      setGameState('won');
+      setMessage('Harika!');
+    }
+  };
+
+  const reset = () => {
+    setRobotPos(level.start);
+    setGameState('playing');
+    setMessage('');
+  };
+
+  const next = () => {
+    if (currentIdx < LEVELS.length - 1) {
+      const ni = currentIdx + 1;
+      setCurrentIdx(ni);
+      setRobotPos(LEVELS[ni].start);
+      setGameState('playing');
+      setMessage('');
+    } else {
+      setGameState('finished');
+    }
+  };
+
+  // Tema yardımcıları
+  const getTargetIcon = () => {
+    const s = 50;
+    if (level.target === 'flower') return <Flower size={s} className="text-pink-500 animate-pulse" />;
+    if (level.target === 'battery') return <Zap size={s} className="text-yellow-300 animate-bounce" />;
+    if (level.target === 'rocket') return <Rocket size={s} className="text-blue-300 rotate-45" />;
+    if (level.target === 'medal') return <Medal size={s} className="text-white scale-110" />;
+    if (level.target === 'crown') return <Crown size={s} className="text-white animate-bounce" />;
+  };
+
+  const getObstacleEmoji = () => {
+    if (level.theme === 'garden') return '🍄';
+    if (level.theme === 'lab') return '📦';
+    if (level.theme === 'space') return '☄️';
+    return '💎';
+  };
+
+  return (
+    <div className={`min-h-screen bg-gradient-to-b ${level.bg} flex flex-col items-center justify-between p-4 relative overflow-hidden transition-all duration-700`}>
+      
+      {/* Hareketli Arka Plan Süsleri */}
+      <div className="absolute inset-0 pointer-events-none">
+        {level.theme === 'garden' && (
+          <>
+            <Cloud className="absolute top-10 left-10 text-white/30 animate-pulse" size={60} />
+            <Cloud className="absolute top-40 right-10 text-white/20 animate-bounce" size={80} />
+            <Flower className="absolute bottom-20 left-1/4 text-white/10" size={100} />
+          </>
+        )}
+        {level.theme === 'lab' && (
+          <>
+            <Zap className="absolute top-20 left-1/2 text-white/10 animate-ping" size={120} />
+            <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle,transparent_20%,rgba(255,255,255,0.05)_21%)] bg-[length:40px_40px]" />
+          </>
+        )}
+        {level.theme === 'space' && (
+          <>
+            <Star className="absolute top-10 left-10 text-white animate-twinkle" size={20} />
+            <Star className="absolute top-60 right-20 text-white animate-twinkle delay-700" size={30} />
+            <Moon className="absolute bottom-40 left-10 text-white/20 -rotate-12" size={80} />
+          </>
+        )}
+        {level.theme === 'palace' && (
+          <Sparkles className="absolute inset-0 text-white/20 w-full h-full p-20 animate-pulse" />
+        )}
+      </div>
+
+      {/* Üst Panel */}
+      <div className="z-10 w-full max-w-md flex justify-between items-center bg-black/20 backdrop-blur-lg p-5 rounded-[2rem] border-2 border-white/20 shadow-xl">
+        <div className="flex items-center gap-3">
+          <div className="bg-white/30 p-2 rounded-full">
+            <Trophy className="text-yellow-300" size={30} />
+          </div>
+          <div>
+            <p className="text-white/60 text-xs font-bold uppercase tracking-widest">Aşama</p>
+            <p className="text-white text-2xl font-black">{level.id} / 20</p>
+          </div>
+        </div>
+        <button onClick={reset} className="bg-white/20 p-3 rounded-full active:scale-90 transition-transform">
+          <RotateCcw size={32} className="text-white" />
+        </button>
+      </div>
+
+      {/* Mesaj */}
+      <div className="z-10 h-16 flex items-center">
+        {message && (
+          <div className={`px-8 py-3 rounded-full text-white font-black text-2xl shadow-2xl animate-bounce ${gameState === 'lost' ? 'bg-red-500' : 'bg-green-500'}`}>
+            {message}
+          </div>
+        )}
+      </div>
+
+      {/* Oyun Alanı */}
+      <div className="z-10 relative group">
+        <div className="absolute -inset-4 bg-white/10 rounded-[3rem] blur-xl group-hover:bg-white/20 transition-all"></div>
+        <div className="relative p-3 bg-black/10 backdrop-blur-md rounded-[2.5rem] border-4 border-white/30 shadow-2xl">
+          <div className="grid grid-cols-5 gap-3">
+            {Array.from({ length: 25 }).map((_, i) => {
+              const x = i % 5;
+              const y = Math.floor(i / 5);
+              const isR = robotPos[0] === x && robotPos[1] === y;
+              const isT = level.end[0] === x && level.end[1] === y;
+              const isO = level.obstacles.some(o => o[0] === x && o[1] === y);
+
+              return (
+                <div key={i} className="w-16 h-16 sm:w-20 sm:h-20 bg-white/10 rounded-2xl flex items-center justify-center border border-white/5 shadow-inner">
+                  {isR && (
+                    <div className="text-5xl animate-in zoom-in-75 duration-300 drop-shadow-lg">🤖</div>
+                  )}
+                  {isT && !isR && getTargetIcon()}
+                  {isO && (
+                    <span className="text-4xl drop-shadow-md">{getObstacleEmoji()}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Kontroller */}
+      <div className="z-10 grid grid-cols-3 gap-5 mb-10">
+        <div />
+        <ControlButton onClick={() => move('up')} color="bg-blue-500 shadow-blue-800"><ChevronUp size={50} color="white" strokeWidth={3} /></ControlButton>
+        <div />
+        <ControlButton onClick={() => move('left')} color="bg-yellow-500 shadow-yellow-800"><ChevronLeft size={50} color="white" strokeWidth={3} /></ControlButton>
+        <ControlButton onClick={() => move('down')} color="bg-red-500 shadow-red-800"><ChevronDown size={50} color="white" strokeWidth={3} /></ControlButton>
+        <ControlButton onClick={() => move('right')} color="bg-green-500 shadow-green-800"><ChevronRight size={50} color="white" strokeWidth={3} /></ControlButton>
+      </div>
+
+      {/* Modallar */}
+      {gameState === 'won' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-6">
+          <div className="bg-white rounded-[3rem] p-12 text-center shadow-2xl animate-in zoom-in-50 duration-300 w-full max-w-sm">
+            <Trophy size={100} className="text-yellow-500 mx-auto mb-6 animate-bounce" />
+            <h2 className="text-4xl font-black text-blue-900 mb-2">HARİKA!</h2>
+            <p className="text-xl text-blue-600 font-bold mb-8">Yeni bölüme hazır mısın?</p>
+            <button onClick={next} className="w-full bg-green-500 text-white font-black py-5 rounded-2xl text-2xl shadow-[0_8px_0_rgb(21,128,61)] active:shadow-none active:translate-y-2 transition-all">
+              SIRADAKİ BÖLÜM ➔
+            </button>
+          </div>
+        </div>
+      )}
+
+      {gameState === 'finished' && (
+        <div className="fixed inset-0 z-[100] bg-yellow-400 flex flex-col items-center justify-center p-10 text-center">
+          <div className="bg-white p-12 rounded-[4rem] shadow-2xl border-8 border-yellow-600 max-w-md w-full relative">
+            <Sparkles className="absolute -top-10 -left-10 text-white w-20 h-20 animate-spin" />
+            <Crown size={120} className="text-yellow-500 mx-auto mb-6 drop-shadow-xl" />
+            <h1 className="text-5xl font-black text-gray-800 mb-4">MÜKEMMEL!</h1>
+            <p className="text-2xl font-bold text-gray-700 leading-tight mb-10">
+              TÜM 20 AŞAMAYI GEÇTİN! <br/>
+              <span className="text-indigo-600 text-4xl block mt-4 uppercase">KODLAMA USTASI</span> <br/>
+              OLDUN!
+            </p>
+            <button 
+              onClick={() => { setCurrentIdx(0); setRobotPos(LEVELS[0].start); setGameState('playing'); }}
+              className="bg-indigo-600 text-white font-black py-5 px-10 rounded-3xl text-2xl shadow-[0_10px_0_rgb(49,46,129)] active:shadow-none active:translate-y-2 transition-all uppercase w-full"
+            >
+              BAŞTAN BAŞLA ↺
+            </button>
+          </div>
+        </div>
+      )}
+
+      <style>{`
+        @keyframes twinkle {
+          0%, 100% { opacity: 0.3; transform: scale(1); }
+          50% { opacity: 1; transform: scale(1.2); }
+        }
+        .animate-twinkle { animation: twinkle 2s infinite ease-in-out; }
+      `}</style>
+    </div>
+  );
+};
+
+const ControlButton = ({ children, onClick, color }) => (
+  <button 
+    onClick={onClick}
+    className={`w-24 h-24 ${color} rounded-[2rem] flex items-center justify-center shadow-[0_10px_0_rgba(0,0,0,0.3)] active:shadow-none active:translate-y-2 transition-all border-4 border-white/20`}
+  >
+    {children}
+  </button>
+);
+
+export default App;
